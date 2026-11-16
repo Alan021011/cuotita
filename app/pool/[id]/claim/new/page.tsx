@@ -289,9 +289,17 @@ export default function NewClaimPage({ params }: { params: Promise<{ id: string 
             <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-raised p-3.5">
               <Icon name="how_to_vote" className="mt-0.5 text-xl text-primary" />
               <p className="text-xs leading-snug text-muted">
-                <span className="font-bold text-foreground">{CLAIM_QUORUM} delegados</span> de tu parada deben aprobar tu reclamo antes de que el organizador te pague.
+                <span className="font-bold text-foreground">{CLAIM_QUORUM} delegados</span> de tu parada deben aprobar tu reclamo{" "}
+                {pool.escrowContractId
+                  ? "para que el contrato libere el pago automáticamente."
+                  : "antes de que el organizador te pague."}
               </p>
             </div>
+
+            <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-light">
+              <Icon name="info" className="mt-0.5 shrink-0 text-sm" />
+              Cuotita no es un seguro: es un fondo de ayuda mutua entre miembros, no una cobertura garantizada.
+            </p>
 
             {error && (
               <p className="rounded-xl border border-error-border bg-error-light px-3 py-2 text-sm text-error">{error}</p>

@@ -125,6 +125,11 @@ export default function PoolPage({ params }: { params: Promise<{ id: string }> }
             )}
           </div>
 
+          <p className="mb-4 flex items-start gap-1.5 text-[11px] leading-snug text-muted-light">
+            <Icon name="info" className="mt-0.5 shrink-0 text-sm" />
+            Cuotita no es un seguro ni una entidad financiera regulada: es un fondo de ayuda mutua entre los miembros de este grupo, que deciden entre ellos cuándo pagar un reclamo.
+          </p>
+
           {isClosed ? (
             <div className="rounded-xl border border-error-border bg-error-light p-4 text-center text-sm font-medium text-error">
               Este fondo ha sido cerrado. Ya no se aceptan más aportes.
