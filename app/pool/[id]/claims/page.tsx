@@ -147,15 +147,33 @@ export default function ClaimsPage({ params }: { params: Promise<{ id: string }>
   }
 
   async function addDelegate() {
-    if (!user || !newDelegateAddress.trim()) return;
+    if (!user || !pool || !newDelegateAddress.trim()) return;
     setIsAddingDelegate(true);
     setActionError(null);
     try {
+      let escrowTxHash: string | undefined;
+
+      if (pool.escrowContractId) {
+        const result = await runTx("invoke_contract", {
+          contractId: pool.escrowContractId,
+          method: "add_delegate",
+          args: [
+            { type: "address", value: user.address },
+            { type: "address", value: newDelegateAddress.trim() },
+          ],
+        });
+        if (result.status === "error") {
+          throw new Error(result.message || result.details || "No se pudo registrar el delegado en el contrato");
+        }
+        if (!result.hash) throw new Error("El delegado se envió pero no se devolvió el hash de la transacción");
+        escrowTxHash = result.hash;
+      }
+
       const proof = await getAuthProof(user.address);
       const res = await fetch(`/api/pools/${id}/delegates`, {
         method: "POST",
         headers: { "Content-Type": "application/json", [POOL_AUTH_HEADER]: proof },
-        body: JSON.stringify({ address: newDelegateAddress.trim(), name: newDelegateName.trim() || null }),
+        body: JSON.stringify({ address: newDelegateAddress.trim(), name: newDelegateName.trim() || null, escrowTxHash }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo agregar al delegado");

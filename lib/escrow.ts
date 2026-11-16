@@ -102,6 +102,29 @@ export async function verifyVoteOnChain(
   return { valid: true, from: call.caller };
 }
 
+/** Verifies an `add_delegate(organizer, delegate)` call landed on-chain exactly as claimed. */
+export async function verifyAddDelegateOnChain(
+  hash: string,
+  contractId: string,
+  expected: { organizer: string; delegate: string }
+): Promise<VerificationResult> {
+  const call = await fetchInvokeContractCall(hash);
+  if (!call.ok) return { valid: false, error: call.error };
+  if (call.contractId !== contractId) {
+    return { valid: false, error: `Wrong contract: expected ${contractId}, got ${call.contractId}` };
+  }
+  if (call.method !== "add_delegate") {
+    return { valid: false, error: `Wrong method: expected add_delegate, got ${call.method}` };
+  }
+  if (call.caller !== expected.organizer) {
+    return { valid: false, error: `Signer mismatch: expected ${expected.organizer}, got ${call.caller}` };
+  }
+  const [organizer, delegate] = call.args;
+  if (organizer !== expected.organizer) return { valid: false, error: "Organizer argument mismatch" };
+  if (delegate !== expected.delegate) return { valid: false, error: "Delegate argument mismatch" };
+  return { valid: true, from: call.caller };
+}
+
 /**
  * Verifies a deposit into an escrow-backed pool: a USDC token-contract
  * `transfer(from, to, amount)` call, not a classic payment op (a classic
