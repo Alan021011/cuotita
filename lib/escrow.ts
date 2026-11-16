@@ -102,6 +102,34 @@ export async function verifyVoteOnChain(
   return { valid: true, from: call.caller };
 }
 
+/**
+ * Verifies a deposit into an escrow-backed pool: a USDC token-contract
+ * `transfer(from, to, amount)` call, not a classic payment op (a classic
+ * payment can't target a contract address at all).
+ */
+export async function verifyDepositOnChain(
+  hash: string,
+  usdcContractId: string,
+  expected: { from: string; to: string; amount: string }
+): Promise<VerificationResult> {
+  const call = await fetchInvokeContractCall(hash);
+  if (!call.ok) return { valid: false, error: call.error };
+  if (call.contractId !== usdcContractId) {
+    return { valid: false, error: `Wrong token contract: expected ${usdcContractId}, got ${call.contractId}` };
+  }
+  if (call.method !== "transfer") {
+    return { valid: false, error: `Wrong method: expected transfer, got ${call.method}` };
+  }
+  if (call.caller !== expected.from) {
+    return { valid: false, error: `Signer mismatch: expected ${expected.from}, got ${call.caller}` };
+  }
+  const [from, to, amount] = call.args;
+  if (from !== expected.from) return { valid: false, error: "Sender argument mismatch" };
+  if (to !== expected.to) return { valid: false, error: "Recipient argument mismatch" };
+  if (String(amount) !== expected.amount) return { valid: false, error: "Amount argument mismatch" };
+  return { valid: true, from: call.caller };
+}
+
 /** Stroops-style conversion: Cuotita stores USDC amounts as decimal strings, the contract wants integer base units (7 decimals, same as Stellar assets). */
 export function usdcToContractAmount(amountUsdc: string): string {
   const [int, frac = ""] = amountUsdc.split(".");

@@ -26,6 +26,8 @@ type PoolResponse = {
   status: string;
   organizerAddress: string;
   deadline: string | null;
+  escrowContractId?: string | null;
+  usdcContractId?: string;
 };
 
 export default function ContributePage({
@@ -236,6 +238,8 @@ export default function ContributePage({
               <ContributeButton
                 poolId={pool.id}
                 organizerAddress={pool.organizerAddress}
+                escrowContractId={pool.escrowContractId}
+                usdcContractId={pool.usdcContractId}
                 amount={amount}
                 maxAllowed={maxAllowed}
                 onSuccess={handleSuccess}

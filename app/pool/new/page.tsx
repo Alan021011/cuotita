@@ -21,6 +21,8 @@ export default function NewPoolPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deadlineError, setDeadlineError] = useState<string | null>(null);
   const [goal, setGoal] = useState('');
+  const [escrowContractId, setEscrowContractId] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const rate = useRampRate(!!user);
   const buyRate = rate.step === 'ready' ? (rate.buy?.rate ?? rate.sell?.rate ?? null) : null;
 
@@ -125,6 +127,7 @@ export default function NewPoolPage() {
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
           organizerAddress: user!.address,
           organizerUserId: user!.address,
+          escrowContractId: escrowContractId.trim() || undefined,
         }),
       });
 
@@ -210,12 +213,42 @@ export default function NewPoolPage() {
               <Icon name="shield" className="text-xl" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-primary">Tú custodias el fondo</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wide text-primary">
+                {escrowContractId.trim() ? "Un contrato custodia el fondo" : "Tú custodias el fondo"}
+              </h4>
               <p className="text-xs leading-snug text-foreground">
-                Los aportes llegan a tu wallet Pollar. Tú pagas los reclamos que aprueben los delegados de la parada.
+                {escrowContractId.trim()
+                  ? "Los aportes van al contrato de escrow. Él libera el pago solo cuando los delegados alcanzan el quórum — tu wallet no lo toca."
+                  : "Los aportes llegan a tu wallet Pollar. Tú pagas los reclamos que aprueben los delegados de la parada."}
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="flex items-center gap-1 self-start text-xs font-medium text-muted hover:text-foreground"
+          >
+            <Icon name={showAdvanced ? "expand_less" : "expand_more"} className="text-base" />
+            Opciones avanzadas
+          </button>
+
+          {showAdvanced && (
+            <div className="flex flex-col gap-1.5 rounded-xl border border-dashed border-border p-3.5">
+              <Input
+                id="escrowContractId"
+                name="escrowContractId"
+                label="Contrato de escrow (opcional)"
+                placeholder="C..."
+                value={escrowContractId}
+                onChange={(e) => setEscrowContractId(e.target.value)}
+                className="font-mono text-sm"
+              />
+              <p className="text-[11px] leading-snug text-muted-light">
+                Solo para un contrato Soroban ya desplegado e inicializado con tu dirección como organizador — Pollar todavía no permite desplegar contratos desde la app, así que esto no es un botón de "crear contrato", es pegar uno que ya existe.
+              </p>
+            </div>
+          )}
 
           <Button type="submit" loading={isSubmitting} disabled={!!deadlineError} className="mt-2 h-12 w-full text-base uppercase tracking-wider">
             {!isSubmitting && <Icon name="bolt" className="text-xl" />}

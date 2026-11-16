@@ -12,6 +12,7 @@ export async function createPool(data: {
   deadline?: Date | null;
   organizerAddress: string;
   organizerUserId: string;
+  escrowContractId?: string;
 }) {
   await initLocalDb();
   const [newPool] = await db
@@ -24,6 +25,7 @@ export async function createPool(data: {
       deadline: data.deadline,
       organizerAddress: data.organizerAddress,
       organizerUserId: data.organizerUserId,
+      escrowContractId: data.escrowContractId || null,
     })
     .returning();
   return newPool;

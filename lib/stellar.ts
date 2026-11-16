@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { Keypair, Transaction, Networks, Operation } from "@stellar/stellar-sdk";
+import { Keypair, Transaction, Networks, Operation, Asset } from "@stellar/stellar-sdk";
 
 // Horizon (SDF's own indexer) — used instead of the Soroban RPC for looking
 // up a transaction's status. The community-run mainnet Soroban RPC
@@ -41,6 +41,15 @@ const USDC_ISSUER_MAINNET = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K
 const USDC_ISSUER = process.env.NEXT_PUBLIC_STELLAR_NETWORK === 'mainnet'
   ? USDC_ISSUER_MAINNET
   : USDC_ISSUER_TESTNET;
+
+/**
+ * The Stellar Asset Contract (SAC) address for USDC on the active network —
+ * deterministic from the asset's code+issuer, no deploy needed. An
+ * escrow-backed pool's deposits are a token-contract `transfer` to the
+ * escrow contract's address, not a classic payment op (a classic payment
+ * can't target a C... contract address), so the client needs this id.
+ */
+export const USDC_SAC_CONTRACT_ID = new Asset('USDC', USDC_ISSUER).contractId(NETWORK_PASSPHRASE);
 
 function normalizeAmount(amt: string) {
   if (!amt.includes('.')) return amt + '.0000000';

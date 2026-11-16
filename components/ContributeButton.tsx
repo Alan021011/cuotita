@@ -22,6 +22,10 @@ function contributionAssetFrom(record: WalletBalanceRecord | null): PaymentAsset
 interface ContributeButtonProps {
   poolId: string;
   organizerAddress: string;
+  /** Set only for an escrow-backed pool: the contract deposits go to instead of the organizer's wallet. */
+  escrowContractId?: string | null;
+  /** The USDC token contract id — required to build the transfer call when escrowContractId is set. */
+  usdcContractId?: string;
   amount: string;
   maxAllowed?: number;
   onSuccess: (result: { hash: string; status: string }) => void;
@@ -31,16 +35,25 @@ interface ContributeButtonProps {
 
 type Step = "idle" | "confirming" | "processing" | "success" | "error";
 
+/** USDC decimal string -> contract base units (7 decimals, same as a Stellar asset amount). */
+function usdcToBaseUnits(amountUsdc: string): string {
+  const [int, frac = ""] = amountUsdc.split(".");
+  const combined = `${int}${frac.padEnd(7, "0").slice(0, 7)}`.replace(/^0+(?=\d)/, "");
+  return combined || "0";
+}
+
 export function ContributeButton({
   poolId,
   organizerAddress,
+  escrowContractId,
+  usdcContractId,
   amount,
   maxAllowed,
   onSuccess,
   onError,
   disabled,
 }: ContributeButtonProps) {
-  const { isAuthenticated, verified, runTx } = usePollar();
+  const { isAuthenticated, verified, runTx, wallet } = usePollar();
   const { balance, asset, isLoading } = useBalance();
   const [step, setStep] = useState<Step>("idle");
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -78,11 +91,27 @@ export function ContributeButton({
         throw checkErr;
       }
 
-      const result = await runTx(
-        "payment",
-        { destination: organizerAddress, amount, asset: payAsset },
-        { memo: { type: "text", value: poolId } }
-      );
+      let result;
+      if (escrowContractId) {
+        if (!usdcContractId || !wallet) {
+          throw new Error("No se pudo preparar el depósito al contrato de escrow.");
+        }
+        result = await runTx("invoke_contract", {
+          contractId: usdcContractId,
+          method: "transfer",
+          args: [
+            { type: "address", value: wallet.address },
+            { type: "address", value: escrowContractId },
+            { type: "i128", value: usdcToBaseUnits(amount) },
+          ],
+        });
+      } else {
+        result = await runTx(
+          "payment",
+          { destination: organizerAddress, amount, asset: payAsset },
+          { memo: { type: "text", value: poolId } }
+        );
+      }
 
       if (result.status === "error") {
         const msg = result.message ?? result.details ?? "El pago falló.";

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db/client';
 import { contributions } from '@/db/schema';
-import { verifyTxOnRPC } from '@/lib/stellar';
+import { verifyTxOnRPC, USDC_SAC_CONTRACT_ID } from '@/lib/stellar';
+import { verifyDepositOnChain, usdcToContractAmount } from '@/lib/escrow';
 import { nanoid } from 'nanoid';
 import { getPoolWithTotal, updatePoolStatus } from '@/lib/pools';
 
@@ -34,7 +35,13 @@ export async function POST(
       return NextResponse.json({ error: 'This transaction has already been recorded' }, { status: 409 });
     }
 
-    const verification = await verifyTxOnRPC(txHash, currentPool.organizerAddress, amount, id, contributorAddress);
+    const verification = currentPool.escrowContractId
+      ? await verifyDepositOnChain(txHash, USDC_SAC_CONTRACT_ID, {
+          from: contributorAddress,
+          to: currentPool.escrowContractId,
+          amount: usdcToContractAmount(amount),
+        })
+      : await verifyTxOnRPC(txHash, currentPool.organizerAddress, amount, id, contributorAddress);
     if (!verification.valid) {
       return NextResponse.json({ error: verification.error }, { status: 400 });
     }
