@@ -2,6 +2,8 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter, notFound } from "next/navigation";
+import { nanoid } from "nanoid";
+import { usePollar } from "@pollar/react";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -17,6 +19,13 @@ import { useRampRate } from "@/hooks/useRampRate";
 import { POOL_AUTH_HEADER } from "@/lib/server-auth";
 import { CLAIM_QUORUM } from "@/lib/constants";
 
+/** USDC decimal string -> contract base units (7 decimals, same as a Stellar asset amount). */
+function usdcToBaseUnits(amountUsdc: string): string {
+  const [int, frac = ""] = amountUsdc.split(".");
+  const combined = `${int}${frac.padEnd(7, "0").slice(0, 7)}`.replace(/^0+(?=\d)/, "");
+  return combined || "0";
+}
+
 const CATEGORIES: { value: string; label: string; icon: string }[] = [
   { value: "pantalla", label: "Pantalla de celular", icon: "smartphone" },
   { value: "freno", label: "Freno / embrague", icon: "build_circle" },
@@ -27,13 +36,14 @@ const CATEGORIES: { value: string; label: string; icon: string }[] = [
   { value: "otro", label: "Otro daño material", icon: "more_horiz" },
 ];
 
-type PoolResponse = { id: string; name: string; status: string };
+type PoolResponse = { id: string; name: string; status: string; escrowContractId?: string | null };
 
 export default function NewClaimPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { user, isLoading: authLoading } = usePollarAuth();
   const getAuthProof = useAuthProof();
+  const { runTx } = usePollar();
 
   const [pool, setPool] = useState<PoolResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,7 +85,7 @@ export default function NewClaimPage({ params }: { params: Promise<{ id: string 
   }, [id]);
 
   async function handleSubmit() {
-    if (!user) return;
+    if (!user || !pool) return;
     setError(null);
 
     if (!category) return setError("Elige el tipo de daño.");
@@ -84,6 +94,31 @@ export default function NewClaimPage({ params }: { params: Promise<{ id: string 
 
     setIsSubmitting(true);
     try {
+      let escrowTxHash: string | undefined;
+      let claimId: string | undefined;
+
+      if (pool.escrowContractId) {
+        // This pool's funds live in the Soroban escrow contract, not the
+        // organizer's wallet — the claim only counts once it's registered
+        // on-chain, same claim id as the record we're about to create.
+        claimId = nanoid(12);
+        const result = await runTx("invoke_contract", {
+          contractId: pool.escrowContractId,
+          method: "submit_claim",
+          args: [
+            { type: "address", value: user.address },
+            { type: "address", value: user.address },
+            { type: "i128", value: usdcToBaseUnits(amountUsdc) },
+            { type: "string", value: claimId },
+          ],
+        });
+        if (result.status === "error") {
+          throw new Error(result.message || result.details || "No se pudo registrar el reclamo en el contrato");
+        }
+        if (!result.hash) throw new Error("El reclamo se envió pero no se devolvió el hash de la transacción");
+        escrowTxHash = result.hash;
+      }
+
       const proof = await getAuthProof(user.address);
       const res = await fetch(`/api/pools/${id}/claims`, {
         method: "POST",
@@ -92,6 +127,7 @@ export default function NewClaimPage({ params }: { params: Promise<{ id: string 
           [POOL_AUTH_HEADER]: proof,
         },
         body: JSON.stringify({
+          id: claimId,
           requesterName: user.profile?.first_name || null,
           category,
           amountBs: amountBs || null,
@@ -99,6 +135,7 @@ export default function NewClaimPage({ params }: { params: Promise<{ id: string 
           photoDataUrl,
           quoteDataUrl,
           description,
+          escrowTxHash,
         }),
       });
       const data = await res.json();

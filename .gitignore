@@ -33,6 +33,13 @@ yarn-error.log*
 # local sqlite dev database
 /data
 
+# Obsidian vault (project notes, not app code)
+/Cuotita
+
+# Rust/Soroban build output
+/target
+contracts/**/test_snapshots/
+
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example

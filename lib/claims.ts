@@ -13,6 +13,7 @@ export { CLAIM_QUORUM };
 export class ClaimError extends Error {}
 
 export async function createClaim(data: {
+  id?: string;
   poolId: string;
   requesterAddress: string;
   requesterName?: string;
@@ -27,7 +28,9 @@ export async function createClaim(data: {
   const [claim] = await db
     .insert(claims)
     .values({
-      id: nanoid(12),
+      // Escrow-backed pools pass the id they already used on-chain as the
+      // contract's claim_id, so the DB row and the contract agree on it.
+      id: data.id || nanoid(12),
       poolId: data.poolId,
       requesterAddress: data.requesterAddress,
       requesterName: data.requesterName || null,
@@ -81,6 +84,13 @@ export async function castApproval(data: {
   claimId: string;
   delegateAddress: string;
   decision: 'approve' | 'reject';
+  /**
+   * For an escrow-backed pool, the vote's on-chain transaction hash — the
+   * payout (if this vote reaches quorum) already happened atomically inside
+   * that same transaction, so there's no separate organizer payout step:
+   * reaching approval quorum goes straight to 'paid' with this hash.
+   */
+  escrowTxHash?: string;
 }) {
   await initLocalDb();
 
@@ -111,12 +121,14 @@ export async function castApproval(data: {
   const approveCount = votes.filter((v) => v.decision === 'approve').length;
   const rejectCount = votes.filter((v) => v.decision === 'reject').length;
 
-  let newStatus: 'approved' | 'rejected' | null = null;
-  if (approveCount >= CLAIM_QUORUM) newStatus = 'approved';
-  else if (rejectCount >= CLAIM_QUORUM) newStatus = 'rejected';
-
-  if (newStatus) {
-    await db.update(claims).set({ status: newStatus }).where(eq(claims.id, data.claimId));
+  if (approveCount >= CLAIM_QUORUM) {
+    if (data.escrowTxHash) {
+      await db.update(claims).set({ status: 'paid', payoutTxHash: data.escrowTxHash }).where(eq(claims.id, data.claimId));
+    } else {
+      await db.update(claims).set({ status: 'approved' }).where(eq(claims.id, data.claimId));
+    }
+  } else if (rejectCount >= CLAIM_QUORUM) {
+    await db.update(claims).set({ status: 'rejected' }).where(eq(claims.id, data.claimId));
   }
 
   return getClaim(data.claimId);

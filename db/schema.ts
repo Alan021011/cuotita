@@ -15,6 +15,10 @@ const pgPools = pgTable('pools', {
   organizerAddress: text('organizer_address').notNull(),
   organizerUserId: text('organizer_user_id').notNull(),
   status: poolStatusEnum('status').default('open').notNull(),
+  // Null = legacy pool, custody is still the organizer's own wallet. Set =
+  // this pool's funds live in that Soroban escrow contract instead; claims
+  // and votes for it go through the contract, not a manual organizer payout.
+  escrowContractId: text('escrow_contract_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -27,6 +31,7 @@ const sqlitePools = sqliteTable('pools', {
   organizerAddress: sqliteText('organizer_address').notNull(),
   organizerUserId: sqliteText('organizer_user_id').notNull(),
   status: sqliteText('status').default('open').notNull(),
+  escrowContractId: sqliteText('escrow_contract_id'),
   createdAt: sqliteInteger('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()).notNull(),
 });
 

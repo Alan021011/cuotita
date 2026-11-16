@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClaim, listClaims } from '@/lib/claims';
 import { getPoolWithTotal } from '@/lib/pools';
 import { requireSignedAddress } from '@/lib/server-auth';
+import { verifyClaimSubmissionOnChain, usdcToContractAmount } from '@/lib/escrow';
 
 const ALLOWED_CATEGORIES = ['pantalla', 'freno', 'retrovisor', 'llanta', 'cadena', 'luces', 'otro'];
 /** Rough cap so a photo data URL can't blow up the row (~4MB before base64 overhead). */
@@ -36,7 +37,7 @@ export async function POST(
     if (!auth.ok) return auth.response;
 
     const body = await request.json();
-    const { requesterName, category, amountBs, amountUsdc, photoDataUrl, quoteDataUrl, description } = body;
+    const { id: claimId, requesterName, category, amountBs, amountUsdc, photoDataUrl, quoteDataUrl, description, escrowTxHash } = body;
 
     if (!category || !ALLOWED_CATEGORIES.includes(category)) {
       return NextResponse.json({ error: 'Categoría de daño inválida' }, { status: 400 });
@@ -54,7 +55,23 @@ export async function POST(
       return NextResponse.json({ error: 'La foto es demasiado grande' }, { status: 400 });
     }
 
+    if (pool.escrowContractId) {
+      if (!claimId || typeof claimId !== 'string' || !escrowTxHash || typeof escrowTxHash !== 'string') {
+        return NextResponse.json({ error: 'Falta el id o el hash de la transacción de escrow' }, { status: 400 });
+      }
+      const verification = await verifyClaimSubmissionOnChain(escrowTxHash, pool.escrowContractId, {
+        claimant: auth.address,
+        beneficiary: auth.address,
+        amount: usdcToContractAmount(amountUsdc),
+        claimId,
+      });
+      if (!verification.valid) {
+        return NextResponse.json({ error: verification.error }, { status: 400 });
+      }
+    }
+
     const claim = await createClaim({
+      id: pool.escrowContractId ? claimId : undefined,
       poolId: id,
       requesterAddress: auth.address,
       requesterName: requesterName?.trim(),

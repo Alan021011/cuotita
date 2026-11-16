@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, use } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { usePollar } from "@pollar/react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -19,7 +20,7 @@ import { STELLAR_EXPERT_URL } from "@/lib/stellar";
 import { CLAIM_QUORUM } from "@/lib/constants";
 import { middleTruncate } from "@/lib/format";
 
-type PoolResponse = { id: string; name: string; organizerAddress: string };
+type PoolResponse = { id: string; name: string; organizerAddress: string; escrowContractId?: string | null };
 type Approval = { delegateAddress: string; decision: "approve" | "reject" };
 type ClaimResponse = {
   id: string;
@@ -65,6 +66,7 @@ export default function ClaimsPage({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   const { user } = usePollarAuth();
   const getAuthProof = useAuthProof();
+  const { runTx } = usePollar();
 
   const [pool, setPool] = useState<PoolResponse | null>(null);
   const [claims, setClaims] = useState<ClaimResponse[]>([]);
@@ -102,15 +104,37 @@ export default function ClaimsPage({ params }: { params: Promise<{ id: string }>
   const isDelegate = !!user && delegates.some((d) => d.address === user.address);
 
   async function vote(claimId: string, decision: "approve" | "reject") {
-    if (!user) return;
+    if (!user || !pool) return;
     setBusyClaimId(claimId);
     setActionError(null);
     try {
+      let escrowTxHash: string | undefined;
+
+      if (pool.escrowContractId) {
+        // Approving here is the payout, atomically, inside this same
+        // on-chain call once the quorum is reached — there's no separate
+        // organizer payout step for an escrow-backed pool.
+        const result = await runTx("invoke_contract", {
+          contractId: pool.escrowContractId,
+          method: "vote",
+          args: [
+            { type: "address", value: user.address },
+            { type: "string", value: claimId },
+            { type: "bool", value: decision === "approve" },
+          ],
+        });
+        if (result.status === "error") {
+          throw new Error(result.message || result.details || "No se pudo registrar el voto en el contrato");
+        }
+        if (!result.hash) throw new Error("El voto se envió pero no se devolvió el hash de la transacción");
+        escrowTxHash = result.hash;
+      }
+
       const proof = await getAuthProof(user.address);
       const res = await fetch(`/api/claims/${claimId}/vote`, {
         method: "POST",
         headers: { "Content-Type": "application/json", [POOL_AUTH_HEADER]: proof },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ decision, escrowTxHash }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo registrar el voto");
@@ -306,7 +330,7 @@ export default function ClaimsPage({ params }: { params: Promise<{ id: string }>
                     </p>
                   )}
 
-                  {claim.status === "approved" && isOrganizer && (
+                  {claim.status === "approved" && isOrganizer && !pool.escrowContractId && (
                     <PayoutButton
                       claimId={claim.id}
                       organizerAddress={pool.organizerAddress}

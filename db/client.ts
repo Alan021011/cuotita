@@ -36,6 +36,7 @@ if (process.env.DATABASE_URL) {
           organizer_address TEXT NOT NULL,
           organizer_user_id TEXT NOT NULL,
           status TEXT DEFAULT 'open' NOT NULL,
+          escrow_contract_id TEXT,
           created_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS contributions (
@@ -90,6 +91,12 @@ if (process.env.DATABASE_URL) {
           created_at INTEGER NOT NULL
         );
       `);
+      // CREATE TABLE IF NOT EXISTS above won't add this column to a pools
+      // table that already existed before it — ALTER it in, ignoring the
+      // "duplicate column" error on every run after the first.
+      try {
+        await client.execute(`ALTER TABLE pools ADD COLUMN escrow_contract_id TEXT`);
+      } catch { }
     } catch (err) {
       console.error('Local DB init error:', err);
     }
