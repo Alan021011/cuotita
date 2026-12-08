@@ -1,0 +1,29 @@
+name: Escrow contract tests
+
+on:
+  push:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/escrow-tests.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/escrow-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/escrow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/escrow
+      - name: Run tests
+        run: cargo test
