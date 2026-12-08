@@ -74,3 +74,7 @@ Sin `DATABASE_URL` configurado, la app usa SQLite local (`data/local.db`) autom�
 ## Qué sigue (post-hackathon)
 
 Alianzas con mecánicos, repuesteras y vendedores de equipo de protección (cascos, guantes, chalecos) verificados — cobrando todos a través del mismo riel de Pollar, para que el fondo no solo pague el daño sino conecte directo con quien lo repara.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
