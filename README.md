@@ -14,7 +14,7 @@ Construido para el Track de Pollar de la Buildathon Ethereum Bolivia (Cochabamba
 | Current MVP | Live on Stellar **mainnet** through Pollar: mutual-aid funds for delivery riders. Custody stays in the organizer's wallet; no escrow contract | Same site, after signing in with Pollar |
 | MVP demo video | Shows the original MVP (not the proposed protocol) | [youtu.be/FprRfzraX4Y](https://youtu.be/FprRfzraX4Y) |
 | Mainnet evidence | Real USDC contribution, verified on-chain | Transaction link below |
-| Soroban escrow v1 | Separate experimental prototype on **testnet** (quorum release and expiry, 9 tests); not integrated into the mainnet app | Branch `feat/escrow-soroban` (publication pending) |
+| Soroban escrow v1 | Separate experimental prototype on **testnet** (quorum release and expiry, 9 tests); not integrated into the mainnet app | [`feat/escrow-soroban/contracts/escrow`](https://github.com/Alan021011/cuotita/tree/feat/escrow-soroban/contracts/escrow) (code, tests, testnet contract IDs) |
 | Cuotita Collective Funds Protocol | Proposed work (Stellar Instawards) | Not built yet |
 
 **Demo pública:** [cuotita-delta.vercel.app](https://cuotita-delta.vercel.app) — la página principal muestra la visión del producto; el MVP corre en mainnet real al iniciar sesión con Pollar.
