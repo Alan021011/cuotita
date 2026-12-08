@@ -6,7 +6,18 @@ Un grupo cerrado de repartidores de una misma parada aporta una cuota periódica
 
 Construido para el Track de Pollar de la Buildathon Ethereum Bolivia (Cochabamba, 2026), sobre la plantilla [`money-pool`](https://github.com/pollar-xyz/pollar-apps/tree/main/apps/money-pool) de `pollar-apps`.
 
-**Demo pública:** [cuotita-delta.vercel.app](https://cuotita-delta.vercel.app) — corriendo en mainnet real.
+## Project status (for reviewers)
+
+| Component | Status | Where |
+|---|---|---|
+| Project website | Product vision for the broader collective-funds platform; features marked "in development" are not built yet | [cuotita-delta.vercel.app](https://cuotita-delta.vercel.app) (landing page) |
+| Current MVP | Live on Stellar **mainnet** through Pollar: mutual-aid funds for delivery riders. Custody stays in the organizer's wallet; no escrow contract | Same site, after signing in with Pollar |
+| MVP demo video | Shows the original MVP (not the proposed protocol) | [youtu.be/FprRfzraX4Y](https://youtu.be/FprRfzraX4Y) |
+| Mainnet evidence | Real USDC contribution, verified on-chain | Transaction link below |
+| Soroban escrow v1 | Separate experimental prototype on **testnet** (quorum release and expiry, 9 tests); not integrated into the mainnet app | Branch `feat/escrow-soroban` (publication pending) |
+| Cuotita Collective Funds Protocol | Proposed work (Stellar Instawards) | Not built yet |
+
+**Demo pública:** [cuotita-delta.vercel.app](https://cuotita-delta.vercel.app) — la página principal muestra la visión del producto; el MVP corre en mainnet real al iniciar sesión con Pollar.
 
 **Transacción real verificada:** aporte de USDC en mainnet, confirmado — [`0db2e31a4265340aa74b4bd809e1b347e4624887cdc41a3c2a1e45fd30cc469a`](https://stellar.expert/explorer/public/tx/0db2e31a4265340aa74b4bd809e1b347e4624887cdc41a3c2a1e45fd30cc469a).
 

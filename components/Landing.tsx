@@ -57,7 +57,7 @@ const PIPELINE = [
   { n: 1, title: "Solicitud Formal", meta: "Emisión por socio habilitado", body: "Detalle del motivo, cotización asociada e importe exacto requerido.", active: false },
   { n: 2, title: "Revisión de Requisitos", meta: "Validación de fondos", body: "Comprobación automática de disponibilidad de saldo en el sub-fondo respectivo.", active: false },
   { n: 3, title: "Aprobación Colegiada", meta: "Firmas digitales requeridas", body: "Consenso alcanzado según el quórum (ej: 3 de 4 miembros del comité).", active: true },
-  { n: 4, title: "Desembolso Registrado", meta: "Asiento contable inmediato", body: "Ejecución del pago, notificación a todos los participantes e indexación del recibo.", active: true, final: true },
+  { n: 4, title: "Desembolso Registrado", meta: "Registro del pago", body: "Ejecución del pago, notificación a todos los participantes e indexación del recibo.", active: true, final: true },
 ];
 
 /** The CSS custom properties this page's colors resolve to — scoped to .ls-scope only. */
@@ -136,7 +136,7 @@ export function Landing({ login }: { login: () => void }) {
       <main className="w-full pt-16 bg-[var(--ls-surface)]">
         <div role="note" className="w-full bg-[var(--ls-surface-container-high)] text-[var(--ls-on-surface-variant)]">
           <p className={`${T.bodySm} max-w-[1280px] mx-auto px-4 lg:px-8 py-2 text-center`}>
-            Esta página muestra la visión de Cuotita. El MVP en vivo hoy gestiona fondos de ayuda mutua para repartidores; el resto de funciones está en desarrollo.
+            Esta página muestra la visión de Cuotita. El MVP en vivo hoy gestiona fondos de ayuda mutua para repartidores; el resto de funciones está en desarrollo. El prototipo de escrow en Soroban es un experimento aparte en testnet y no está integrado en mainnet.
           </p>
         </div>
         <div className="flex flex-col w-full">
@@ -368,7 +368,7 @@ export function Landing({ login }: { login: () => void }) {
                   </div>
                   <h3 className={`${T.headlineSm} font-semibold`}>Gestiona y supervisa las operaciones</h3>
                   <p className={`${T.bodyMd} text-[var(--ls-on-surface-variant)]`}>
-                    Centraliza solicitudes, decisiones, desembolsos y movimientos en un mismo lugar con notificaciones inmediatas para el grupo.
+                    Centraliza solicitudes, decisiones, desembolsos y movimientos en un mismo lugar, con notificaciones para el grupo (en desarrollo).
                   </p>
                   <div className="mt-2 p-2 bg-[var(--ls-surface-container-low)] rounded-xl flex flex-col gap-1">
                     <div className="flex items-center justify-between text-xs">
@@ -450,7 +450,7 @@ export function Landing({ login }: { login: () => void }) {
                     </div>
                     <h3 className={`${T.headlineSm} font-semibold`}>Calendario y Aportaciones</h3>
                     <p className={`${T.bodyMd} text-[var(--ls-on-surface-variant)]`}>
-                      Calendario inteligente de cuotas periódicas, registro individual y confirmación inmediata de transferencias bancarias.
+                      Calendario inteligente de cuotas periódicas, registro individual y confirmación de aportes en Stellar (en desarrollo).
                     </p>
                   </div>
                   <div className="mt-4 bg-[var(--ls-surface-container-lowest)] p-2 rounded-xl">
@@ -509,7 +509,7 @@ export function Landing({ login }: { login: () => void }) {
                     <div className="flex items-center gap-1.5">
                       <span className={`${T.monoSm} text-[var(--ls-primary)] uppercase font-semibold`}>06 • Auditoría</span>
                       <span className="text-[var(--ls-outline-variant)]">•</span>
-                      <span className={`${T.labelSm} text-[var(--ls-on-surface-variant)]`}>Exportación contable inmediata</span>
+                      <span className={`${T.labelSm} text-[var(--ls-on-surface-variant)]`}>Exportación contable (en desarrollo)</span>
                     </div>
                     <h3 className={T.headlineMd}>Historial y reportes para asamblea (en desarrollo)</h3>
                     <p className={`${T.bodyMd} text-[var(--ls-on-surface-variant)]`}>
