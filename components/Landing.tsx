@@ -42,8 +42,8 @@ const NAV = [
 const PILARES = [
   { icon: "hub", title: "Organización", body: "Administra participantes y fondos desde un solo espacio centralizado, con vistas claras por área, proyecto o delegación territorial.", tag: "Estructura multinivel" },
   { icon: "gavel", title: "Reglas", body: "Establece quién puede participar, decidir y aprobar operaciones de forma colegiada antes de que los fondos puedan ser movilizados.", tag: "Firmas mancomunadas" },
-  { icon: "account_balance", title: "Control", body: "Registra aportaciones, solicitudes y desembolsos sin margen de descuadre. Conciliación continua respaldada con soporte documental.", tag: "Conciliación exacta" },
-  { icon: "visibility", title: "Transparencia", body: "Consulta movimientos, decisiones tomadas e historial inmutable. Cada socio o directivo accede a una visión fidedigna en tiempo real.", tag: "Pista de auditoría 100%" },
+  { icon: "account_balance", title: "Control", body: "Registra aportaciones, solicitudes y desembolsos en un solo lugar, con soporte documental para cada movimiento.", tag: "Conciliación (en desarrollo)" },
+  { icon: "visibility", title: "Transparencia", body: "Consulta movimientos y decisiones tomadas. Los aportes y pagos quedan registrados en Stellar y se pueden verificar.", tag: "Pista de auditoría (en desarrollo)" },
 ];
 
 const CASOS = [
@@ -134,6 +134,11 @@ export function Landing({ login }: { login: () => void }) {
       </header>
 
       <main className="w-full pt-16 bg-[var(--ls-surface)]">
+        <div role="note" className="w-full bg-[var(--ls-surface-container-high)] text-[var(--ls-on-surface-variant)]">
+          <p className={`${T.bodySm} max-w-[1280px] mx-auto px-4 lg:px-8 py-2 text-center`}>
+            Esta página muestra la visión de Cuotita. El MVP en vivo hoy gestiona fondos de ayuda mutua para repartidores; el resto de funciones está en desarrollo.
+          </p>
+        </div>
         <div className="flex flex-col w-full">
           {/* Hero */}
           <section className="relative w-full overflow-hidden py-10 lg:py-20">
@@ -144,7 +149,7 @@ export function Landing({ login }: { login: () => void }) {
                 <div className="lg:col-span-6 flex flex-col items-start gap-6">
                   <Pill>
                     <span className="w-2 h-2 rounded-full bg-[var(--ls-primary)] animate-pulse" />
-                    <span className={`${T.monoSm} uppercase tracking-wider text-[var(--ls-primary)] font-medium`}>Infraestructura v2.4</span>
+                    <span className={`${T.monoSm} uppercase tracking-wider text-[var(--ls-primary)] font-medium`}>En desarrollo</span>
                     <span className="text-[var(--ls-outline-variant)]">•</span>
                     <span className={T.labelSm}>Gobernanza Financiera</span>
                   </Pill>
@@ -166,7 +171,7 @@ export function Landing({ login }: { login: () => void }) {
                   </div>
                   <div className="flex items-center gap-1.5 pt-1 text-[var(--ls-on-surface-variant)]">
                     <Icon name="verified" className="text-[var(--ls-primary)] text-[18px]" />
-                    <span className={T.bodySm}>Una nueva forma de gestionar dinero compartido. Sin descuadres, sin planillas dispersas.</span>
+                    <span className={T.bodySm}>Una nueva forma de gestionar dinero compartido, sin planillas dispersas.</span>
                   </div>
                 </div>
 
@@ -307,7 +312,7 @@ export function Landing({ login }: { login: () => void }) {
                 <span className={`${T.monoSm} uppercase tracking-wider text-[var(--ls-primary)] font-semibold`}>Flujo Operativo</span>
                 <h2 className={`${T.headlineLg} tracking-tight`}>De la organización a la operación.</h2>
                 <p className={`${T.bodyLg} text-[var(--ls-on-surface-variant)]`}>
-                  Implementa tu fondo colectivo en minutos bajo un estándar corporativo transparente y auditable para cada participante.
+                  Organiza tu fondo colectivo de forma ordenada y transparente para cada participante.
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -506,7 +511,7 @@ export function Landing({ login }: { login: () => void }) {
                       <span className="text-[var(--ls-outline-variant)]">•</span>
                       <span className={`${T.labelSm} text-[var(--ls-on-surface-variant)]`}>Exportación contable inmediata</span>
                     </div>
-                    <h3 className={T.headlineMd}>Historial inmutable y reportes listos para asamblea</h3>
+                    <h3 className={T.headlineMd}>Historial y reportes para asamblea (en desarrollo)</h3>
                     <p className={`${T.bodyMd} text-[var(--ls-on-surface-variant)]`}>
                       Genera balances de ingresos y egresos, estados de cuenta por miembro y actas de acuerdos en formatos normalizados con un solo clic.
                     </p>
@@ -569,7 +574,7 @@ export function Landing({ login }: { login: () => void }) {
                     {[
                       { icon: "lock_person", title: "Permisos definidos", body: "Nadie actúa fuera de sus facultades." },
                       { icon: "rule", title: "Reglas configurables", body: "Límites y quórums por estatuto." },
-                      { icon: "history_edu", title: "Registro de actividad", body: "Trazabilidad inmutable por usuario." },
+                      { icon: "history_edu", title: "Registro de actividad", body: "Trazabilidad por usuario (en desarrollo)." },
                       { icon: "verified_user", title: "Movimientos verificables", body: "Comprobantes anexados a cada egreso." },
                     ].map((f) => (
                       <div key={f.title} className="flex items-start gap-1.5">
