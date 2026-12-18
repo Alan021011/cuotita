@@ -26,6 +26,7 @@ fn cfg(_env: &Env, asset: &Address, admission: Admission, contribution: Contribu
         voting_body: VotingBody::AllMembers,
         module: DisbursementModule::QuorumRequests,
         quorum_m: 2,
+        request: RequestConfig { cap: 500, vote_secs: 3 * DAY, exec_secs: 2 * DAY },
     }
 }
 
@@ -453,4 +454,209 @@ fn auth_is_required() {
     assert!(fund
         .try_initialize(&org, &cfg(&env, &asset, Admission::Open, Contribution::Open))
         .is_err());
+}
+
+// ------------------------------------------------------------------ quorum requests (SPEC §8.1)
+
+use soroban_sdk::BytesN;
+
+fn memo(env: &Env) -> BytesN<32> {
+    BytesN::from_array(env, &[7u8; 32])
+}
+
+/// Organizer + 4 funded members, 1_000 deposited. AllMembers voting, m = 2, cap 500.
+fn req_setup() -> (T, [Address; 4]) {
+    let t = setup();
+    let a = t.member(1_000);
+    let b = t.member(1_000);
+    let c = t.member(1_000);
+    let d = t.member(1_000);
+    t.fund().deposit(&a, &1_000);
+    (t, [a, b, c, d])
+}
+
+#[test]
+fn request_full_lifecycle_pays_stored_recipient_once() {
+    let (t, [a, b, c, _d]) = req_setup();
+    let id = t.fund().submit_request(&a, &300, &a, &memo(&t.env));
+    let r = t.fund().get_request(&id).unwrap();
+    assert!(!r.eligible.contains(&a)); // requester and recipient excluded
+    assert_eq!(r.eligible.len(), 4);
+    assert_eq!(t.fund().vote_request(&b, &id, &true), RequestStatus::Submitted);
+    assert_eq!(t.fund().vote_request(&c, &id, &true), RequestStatus::Approved);
+    let acc = t.fund().get_accounting();
+    assert_eq!((acc.fund_balance, acc.reserved, acc.spendable), (700, 300, 700));
+    t.check_invariants();
+
+    let before = t.token().balance(&a);
+    t.fund().execute_request(&id); // anyone may call
+    assert_eq!(t.token().balance(&a), before + 300);
+    assert_eq!(t.fund().get_accounting().reserved, 0);
+    assert_eq!(t.fund().try_execute_request(&id), Err(Ok(Error::RequestClosed))); // I7
+    t.check_invariants();
+}
+
+#[test]
+fn requester_and_beneficiary_cannot_vote() {
+    let (t, [a, b, _c, _d]) = req_setup();
+    let id = t.fund().submit_request(&a, &100, &b, &memo(&t.env));
+    assert_eq!(t.fund().try_vote_request(&a, &id, &true), Err(Ok(Error::NotEligible)));
+    assert_eq!(t.fund().try_vote_request(&b, &id, &true), Err(Ok(Error::NotEligible)));
+}
+
+#[test]
+fn request_votes_are_snapshotted_and_unique() {
+    let (t, [a, b, _c, _d]) = req_setup();
+    let id = t.fund().submit_request(&a, &100, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &true);
+    assert_eq!(t.fund().try_vote_request(&b, &id, &true), Err(Ok(Error::AlreadyVoted)));
+    let late = t.member(0);
+    assert_eq!(t.fund().try_vote_request(&late, &id, &true), Err(Ok(Error::NotEligible)));
+}
+
+#[test]
+fn request_amount_rules() {
+    let (t, [a, _b, _c, _d]) = req_setup();
+    assert_eq!(t.fund().try_submit_request(&a, &0, &a, &memo(&t.env)), Err(Ok(Error::InvalidAmount)));
+    assert_eq!(t.fund().try_submit_request(&a, &501, &a, &memo(&t.env)), Err(Ok(Error::AmountOverCap)));
+    let outsider = Address::generate(&t.env);
+    assert_eq!(
+        t.fund().try_submit_request(&outsider, &10, &outsider, &memo(&t.env)),
+        Err(Ok(Error::NotMember))
+    );
+}
+
+#[test]
+fn request_rejected_when_quorum_unreachable() {
+    let (t, [a, b, c, d]) = req_setup();
+    // E = 4 (organizer, b, c, d), m = 2 → three rejections make it unreachable.
+    let id = t.fund().submit_request(&a, &100, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &false);
+    t.fund().vote_request(&c, &id, &false);
+    assert_eq!(t.fund().vote_request(&d, &id, &false), RequestStatus::Rejected);
+    assert_eq!(t.fund().try_vote_request(&t.organizer, &id, &true), Err(Ok(Error::RequestClosed)));
+    assert_eq!(t.fund().get_accounting().reserved, 0);
+}
+
+#[test]
+fn unexecuted_approval_lapses_and_releases_reservation() {
+    // T6: reservation abuse
+    let (t, [a, b, c, _d]) = req_setup();
+    let id = t.fund().submit_request(&a, &400, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &true);
+    t.fund().vote_request(&c, &id, &true);
+    assert_eq!(t.fund().try_expire_request(&id), Err(Ok(Error::NotYetExpirable)));
+    t.env.ledger().set_timestamp(1_000_000 + 2 * DAY + 1);
+    assert_eq!(t.fund().try_execute_request(&id), Err(Ok(Error::ExecutionWindowClosed)));
+    assert_eq!(t.fund().expire_request(&id), RequestStatus::Lapsed);
+    let acc = t.fund().get_accounting();
+    assert_eq!((acc.fund_balance, acc.reserved), (1_000, 0));
+    t.check_invariants();
+}
+
+#[test]
+fn stalled_vote_expires_without_payment() {
+    let (t, [a, b, _c, _d]) = req_setup();
+    let id = t.fund().submit_request(&a, &100, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &true);
+    t.env.ledger().set_timestamp(1_000_000 + 3 * DAY + 1);
+    assert_eq!(t.fund().try_vote_request(&t.organizer, &id, &true), Err(Ok(Error::RequestClosed)));
+    assert_eq!(t.fund().expire_request(&id), RequestStatus::Expired);
+    assert_eq!(t.fund().try_execute_request(&id), Err(Ok(Error::RequestClosed)));
+}
+
+#[test]
+fn quorum_without_liquidity_waits_then_reserves() {
+    let t = setup();
+    let a = t.member(1_000);
+    let b = t.member(1_000);
+    let c = t.member(1_000);
+    t.fund().deposit(&a, &100);
+    let id = t.fund().submit_request(&a, &300, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &true);
+    assert_eq!(t.fund().vote_request(&c, &id, &true), RequestStatus::Submitted);
+    assert_eq!(t.fund().try_reserve_request(&id), Err(Ok(Error::InsufficientFunds)));
+    assert_eq!(t.fund().try_execute_request(&id), Err(Ok(Error::RequestClosed)));
+    // Direct transfers do not count as liquidity (T7).
+    t.token().transfer(&b, &t.fund_id, &500);
+    assert_eq!(t.fund().try_reserve_request(&id), Err(Ok(Error::InsufficientFunds)));
+    t.fund().deposit(&b, &200);
+    t.fund().reserve_request(&id);
+    assert_eq!(t.fund().get_request(&id).unwrap().status, RequestStatus::Approved);
+    t.fund().execute_request(&id);
+    t.check_invariants();
+}
+
+#[test]
+fn delegates_voting_body_restricts_voters() {
+    let env_t = {
+        let t = setup();
+        t
+    };
+    let t = env_t;
+    // Reconfigure: a second fund that uses Delegates.
+    let fund_id = t.env.register(CuotitaFund, ());
+    let f = CuotitaFundClient::new(&t.env, &fund_id);
+    let mut c = t.fund().get_config();
+    c.voting_body = VotingBody::Delegates;
+    c.quorum_m = 1;
+    f.initialize(&t.organizer, &c);
+    let a = Address::generate(&t.env);
+    let d = Address::generate(&t.env);
+    let x = Address::generate(&t.env);
+    f.join(&a);
+    f.join(&d);
+    f.join(&x);
+    // No delegates yet → no eligible voters.
+    assert_eq!(f.try_submit_request(&a, &10, &a, &memo(&t.env)), Err(Ok(Error::NoEligibleVoters)));
+    let pid = f.propose(&a, &ProposalKind::AddDelegate(d.clone()));
+    f.vote(&a, &pid, &true);
+    f.vote(&x, &pid, &true);
+    f.vote(&t.organizer, &pid, &true);
+    assert!(f.get_member(&d).unwrap().delegate);
+    let id = f.submit_request(&a, &10, &a, &memo(&t.env));
+    assert_eq!(f.try_vote_request(&x, &id, &true), Err(Ok(Error::NotEligible)));
+    assert_eq!(f.vote_request(&d, &id, &true), RequestStatus::Submitted); // no funds yet: waits
+}
+
+#[test]
+fn dissolution_blocked_while_reservation_open() {
+    let (t, [a, b, c, d]) = req_setup();
+    let id = t.fund().submit_request(&a, &100, &a, &memo(&t.env));
+    t.fund().vote_request(&b, &id, &true);
+    t.fund().vote_request(&c, &id, &true);
+    // E = 5 → 4 approvals needed; the 4th vote applies Dissolve and must fail.
+    let pid = t.fund().propose(&a, &ProposalKind::Dissolve);
+    t.fund().vote(&a, &pid, &true);
+    t.fund().vote(&b, &pid, &true);
+    t.fund().vote(&c, &pid, &true);
+    assert_eq!(t.fund().try_vote(&d, &pid, &true), Err(Ok(Error::PendingObligations)));
+    t.fund().execute_request(&id);
+    t.fund().vote(&d, &pid, &true);
+    assert_eq!(t.fund().get_status(), FundStatus::Dissolved);
+    t.check_invariants();
+}
+
+#[test]
+fn wrong_module_rejects_request_entrypoints() {
+    let t = setup();
+    let fund_id = t.env.register(CuotitaFund, ());
+    let f = CuotitaFundClient::new(&t.env, &fund_id);
+    let mut c = t.fund().get_config();
+    c.module = DisbursementModule::Goal;
+    f.initialize(&t.organizer, &c);
+    assert_eq!(
+        f.try_submit_request(&t.organizer, &10, &t.organizer, &memo(&t.env)),
+        Err(Ok(Error::WrongModule))
+    );
+}
+
+#[test]
+fn invalid_request_config_rejected() {
+    let t = setup();
+    let fund_id = t.env.register(CuotitaFund, ());
+    let f = CuotitaFundClient::new(&t.env, &fund_id);
+    let mut c = t.fund().get_config();
+    c.request.exec_secs = 60;
+    assert_eq!(f.try_initialize(&t.organizer, &c), Err(Ok(Error::InvalidRequestConfig)));
 }

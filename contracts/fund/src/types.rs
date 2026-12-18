@@ -1,4 +1,4 @@
-use soroban_sdk::{contracterror, contracttype, Address, Vec};
+use soroban_sdk::{contracterror, contracttype, Address, BytesN, Vec};
 
 pub const MIN_MEMBERS: u32 = 2;
 pub const MAX_MEMBERS: u32 = 50;
@@ -41,6 +41,15 @@ pub enum DisbursementModule {
     Goal,
 }
 
+/// Quorum-requests module parameters (ignored by other modules).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RequestConfig {
+    pub cap: i128,
+    pub vote_secs: u64,
+    pub exec_secs: u64,
+}
+
 /// Fixed at initialization. There is no entrypoint that changes it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -53,6 +62,7 @@ pub struct FundConfig {
     pub module: DisbursementModule,
     /// Disbursement threshold `m` (used by the quorum-requests module).
     pub quorum_m: u32,
+    pub request: RequestConfig,
 }
 
 #[contracttype]
@@ -145,6 +155,38 @@ pub struct Proposal {
 }
 
 #[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RequestStatus {
+    /// Voting open (or quorum reached but waiting for funds).
+    Submitted,
+    /// Amount reserved; executable until `approved_at + exec_secs`.
+    Approved,
+    Executed,
+    Rejected,
+    /// Voting window ended without a reservation.
+    Expired,
+    /// Approved but not executed in time; reservation released.
+    Lapsed,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Request {
+    pub id: u32,
+    pub requester: Address,
+    pub recipient: Address,
+    pub amount: i128,
+    pub memo_hash: BytesN<32>,
+    pub eligible: Vec<Address>,
+    pub approvals: u32,
+    pub rejections: u32,
+    pub created_at: u64,
+    pub quorum_reached: bool,
+    pub approved_at: u64,
+    pub status: RequestStatus,
+}
+
+#[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
     Config,
@@ -163,6 +205,9 @@ pub enum DataKey {
     ProposalSeq,
     Proposal(u32),
     Vote(u32, Address),
+    RequestSeq,
+    Request(u32),
+    RequestVote(u32, Address),
 }
 
 /// Stable error codes grouped as in SPEC §12.
@@ -177,6 +222,7 @@ pub enum Error {
     InvalidContribution = 103,
     InvalidQuorum = 104,
     IncompatibleModules = 105,
+    InvalidRequestConfig = 106,
     // 2xx auth / membership
     NotMember = 200,
     AlreadyMember = 201,
@@ -209,4 +255,11 @@ pub enum Error {
     // 5xx module / lifecycle state
     FundDissolved = 500,
     PendingObligations = 501,
+    WrongModule = 502,
+    RequestNotFound = 503,
+    RequestClosed = 504,
+    AmountOverCap = 505,
+    NotYetExpirable = 506,
+    ExecutionWindowClosed = 507,
+    InsufficientFunds = 508,
 }

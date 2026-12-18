@@ -8,6 +8,7 @@
 //! Disbursement modules (quorum requests, rotation, goal) build on this core.
 //! Testnet prototype: not audited.
 
+mod requests;
 mod types;
 
 #[cfg(test)]
@@ -15,7 +16,7 @@ mod test;
 
 pub use types::*;
 
-use soroban_sdk::{contract, contractimpl, token, Address, Env, Symbol, Vec};
+use soroban_sdk::{contract, contractimpl, token, Address, BytesN, Env, Symbol, Vec};
 
 const INSTANCE_BUMP: u32 = 120_960; // ~7 days at 5 s ledgers
 const INSTANCE_THRESHOLD: u32 = 60_480;
@@ -171,6 +172,10 @@ fn validate(cfg: &FundConfig) -> Result<(), Error> {
             // requester and beneficiary are excluded from each vote (SPEC §7, COMPATIBILITY.md)
             if cfg.quorum_m < 1 || cfg.quorum_m > cfg.max_members.saturating_sub(2) {
                 return Err(Error::InvalidQuorum);
+            }
+            let r = &cfg.request;
+            if r.cap <= 0 || r.vote_secs == 0 || r.exec_secs < 3_600 {
+                return Err(Error::InvalidRequestConfig);
             }
         }
         DisbursementModule::Rotation => {
@@ -678,6 +683,41 @@ impl CuotitaFund {
         env.storage().persistent().set(&key, &p);
         emit(&env, "proposal_expired", id);
         Ok(())
+    }
+
+    // ------------------------------------------------------------ quorum requests (SPEC §8.1)
+
+    pub fn submit_request(
+        env: Env,
+        requester: Address,
+        amount: i128,
+        recipient: Address,
+        memo_hash: BytesN<32>,
+    ) -> Result<u32, Error> {
+        requests::submit(&env, requester, amount, recipient, memo_hash)
+    }
+
+    pub fn vote_request(env: Env, voter: Address, id: u32, approve: bool) -> Result<RequestStatus, Error> {
+        requests::vote(&env, voter, id, approve)
+    }
+
+    /// Permissionless: reserve a request that reached quorum once funds are available.
+    pub fn reserve_request(env: Env, id: u32) -> Result<(), Error> {
+        requests::reserve(&env, id)
+    }
+
+    /// Permissionless: pay an approved request to its stored recipient.
+    pub fn execute_request(env: Env, id: u32) -> Result<(), Error> {
+        requests::execute(&env, id)
+    }
+
+    /// Permissionless: close a stale request and release its reservation.
+    pub fn expire_request(env: Env, id: u32) -> Result<RequestStatus, Error> {
+        requests::expire(&env, id)
+    }
+
+    pub fn get_request(env: Env, id: u32) -> Option<Request> {
+        requests::get(&env, id)
     }
 
     // ------------------------------------------------------------ maintenance
